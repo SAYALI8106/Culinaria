@@ -1,67 +1,80 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { getCategories } from '../../api/public';
 import { createRecipe } from '../../api/recipe.api';
+import { useToast } from '../../context/ToastContext';
+import type { IngredientInput, Difficulty } from '../../types/recipe';
 
 interface Category {
   id: string;
   name: string;
 }
 
-interface Ingredient {
-  name: string;
-  quantity: string;
-}
-
 export default function CreateRecipe() {
   const navigate = useNavigate();
+  const { addToast } = useToast();
 
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [categories, setCategories] = useState<Category[]>([]);
-  const [ingredients, setIngredients] = useState<Ingredient[]>([
-    { name: '', quantity: '' },
+  const [imageUrl, setImageUrl] = useState('');
+  const [prepTime, setPrepTime] = useState(15);
+  const [cookTime, setCookTime] = useState(20);
+  const [servings, setServings] = useState(4);
+  const [difficulty, setDifficulty] = useState<Difficulty>('EASY');
+  const [cuisine, setCuisine] = useState('');
+  const [dietary, setDietary] = useState('');
+  const [tags, setTags] = useState('');
+
+  const [ingredients, setIngredients] = useState<IngredientInput[]>([
+    { name: '', quantity: '', unit: 'cups' },
+    { name: '', quantity: '', unit: 'g' },
   ]);
+
+  const [instructions, setInstructions] = useState<string[]>([
+    'Prepare all ingredients by washing and chopping finely.',
+    'Sauté and mix ingredients according to heat preferences.',
+  ]);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const editor = useEditor({
     extensions: [StarterKit],
-    content: '',
+    content: '<p>Describe your recipe story, flavor notes, and serving suggestions here...</p>',
     editorProps: {
       attributes: {
         class:
-          'prose prose-sm max-w-none min-h-[180px] focus:outline-none px-4 py-3 text-gray-700',
+          'prose prose-amber max-w-none min-h-[160px] focus:outline-none p-4 text-slate-800 text-sm',
       },
     },
   });
 
-  // Cleanup editor on unmount
   useEffect(() => {
     return () => {
       editor?.destroy();
     };
   }, [editor]);
 
-  // Fetch categories
   useEffect(() => {
     const fetchCategories = async () => {
       try {
         const data = await getCategories();
         setCategories(data);
+        if (data.length > 0) {
+          setCategoryId(data[0].id);
+        }
       } catch {
         setError('Failed to load categories.');
       }
     };
-
     fetchCategories();
   }, []);
 
-  // Ingredient handlers
   const addIngredient = () => {
-    setIngredients((prev) => [...prev, { name: '', quantity: '' }]);
+    setIngredients((prev) => [...prev, { name: '', quantity: '', unit: '' }]);
   };
 
   const removeIngredient = (index: number) => {
@@ -70,7 +83,7 @@ export default function CreateRecipe() {
 
   const updateIngredient = (
     index: number,
-    field: keyof Ingredient,
+    field: keyof IngredientInput,
     value: string,
   ) => {
     setIngredients((prev) =>
@@ -78,22 +91,30 @@ export default function CreateRecipe() {
     );
   };
 
-  const isFormValid = useMemo(() => {
-    return (
-      title.trim().length > 0 &&
-      categoryId.length > 0 &&
-      ingredients.some(
-        (i) => i.name.trim().length > 0 && i.quantity.trim().length > 0,
-      )
+  const addInstructionStep = () => {
+    setInstructions((prev) => [...prev, '']);
+  };
+
+  const removeInstructionStep = (index: number) => {
+    setInstructions((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const updateInstructionStep = (index: number, value: string) => {
+    setInstructions((prev) =>
+      prev.map((step, i) => (i === index ? value : step)),
     );
-  }, [title, categoryId, ingredients]);
+  };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError('');
 
-    if (!isFormValid) {
-      setError('Please complete all required fields.');
+    if (!title.trim()) {
+      setError('Recipe title is required');
+      return;
+    }
+    if (!categoryId) {
+      setError('Please select a category');
       return;
     }
 
@@ -101,128 +122,278 @@ export default function CreateRecipe() {
       (ing) => ing.name.trim() && ing.quantity.trim(),
     );
 
-    const description = editor?.getHTML() ?? '';
+    if (cleanedIngredients.length === 0) {
+      setError('Please provide at least one valid ingredient');
+      return;
+    }
+
+    const cleanedInstructions = instructions
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+
+    const description = editor?.getHTML() || '';
 
     try {
       setLoading(true);
 
-      await createRecipe({
+      const created = await createRecipe({
         title: title.trim(),
         categoryId,
-        ingredients: cleanedIngredients,
         description,
+        imageUrl: imageUrl.trim() || null,
+        prepTime: Number(prepTime),
+        cookTime: Number(cookTime),
+        servings: Number(servings),
+        difficulty,
+        cuisine: cuisine.trim() || null,
+        dietary: dietary.trim() || null,
+        tags: tags.trim() || null,
+        ingredients: cleanedIngredients,
+        instructions: cleanedInstructions,
       });
 
-      navigate('/dashboard');
+      addToast('Recipe created and published successfully!', 'success');
+      navigate(`/recipes/${created.id}`);
     } catch (err: unknown) {
-      if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError('Something went wrong. Please try again.');
-      }
+      setError(err instanceof Error ? err.message : 'Failed to create recipe');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen px-6 bg-gray-50 py-14">
-      <div className="max-w-4xl mx-auto">
-        <div className="mb-10">
-          <h1 className="text-4xl font-bold text-gray-900">
-            Create New Recipe
-          </h1>
-          <p className="mt-2 text-gray-500">
-            Your recipe will be saved as a draft.
+    <div className="min-h-screen bg-amber-50/30 py-14 px-4 sm:px-6">
+      <div className="max-w-4xl mx-auto space-y-8">
+        <div>
+          <h1 className="text-3xl font-black text-slate-900">Create New Recipe</h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Share your culinary masterpiece with full metadata, ingredients, and step-by-step instructions.
           </p>
         </div>
 
         <form
           onSubmit={handleSubmit}
-          className="p-10 space-y-8 bg-white border border-gray-200 shadow-sm rounded-2xl"
+          className="bg-white border border-amber-100 p-6 sm:p-10 rounded-3xl shadow-sm space-y-8"
         >
           {error && (
-            <div className="px-4 py-3 text-sm text-red-600 border border-red-200 bg-red-50 rounded-xl">
+            <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold rounded-2xl">
               {error}
             </div>
           )}
 
-          {/* Title */}
-          <div>
-            <label className="block mb-1 text-sm font-medium text-gray-700">
-              Title *
-            </label>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Classic Margherita Pizza"
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 focus:ring-2 focus:ring-indigo-400 outline-none"
-            />
+          {/* BASIC INFORMATION */}
+          <div className="space-y-6">
+            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider border-b pb-2">
+              1. Basic Information
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Recipe Title *
+                </label>
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Authentic Italian Creamy Carbonara"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Category *
+                </label>
+                <select
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+                  required
+                >
+                  <option value="">Select Category</option>
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Cuisine (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={cuisine}
+                  onChange={(e) => setCuisine(e.target.value)}
+                  placeholder="e.g. Italian, Indian, Mexican, Chinese"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Cover Image URL
+                </label>
+                <input
+                  type="url"
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  placeholder="https://images.unsplash.com/photo-..."
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+                />
+                {imageUrl && (
+                  <div className="mt-3 relative h-40 w-full rounded-xl overflow-hidden border border-slate-200">
+                    <img
+                      src={imageUrl}
+                      alt="Preview"
+                      className="w-full h-full object-cover"
+                      onError={() => setError('Invalid image URL')}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
 
-          {/* Category */}
-          <div>
-            <label className="block mb-1 text-sm font-medium text-gray-700">
-              Category *
-            </label>
-            <select
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 focus:ring-2 focus:ring-indigo-400 outline-none"
-            >
-              <option value="">Select a category</option>
-              {categories.map((cat) => (
-                <option key={cat.id} value={cat.id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+          {/* COOKING METRICS */}
+          <div className="space-y-6">
+            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider border-b pb-2">
+              2. Cooking Parameters
+            </h3>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Prep Time (mins)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={prepTime}
+                  onChange={(e) => setPrepTime(Number(e.target.value))}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Cook Time (mins)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={cookTime}
+                  onChange={(e) => setCookTime(Number(e.target.value))}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Servings
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  value={servings}
+                  onChange={(e) => setServings(Number(e.target.value))}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Difficulty
+                </label>
+                <select
+                  value={difficulty}
+                  onChange={(e) => setDifficulty(e.target.value as Difficulty)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+                >
+                  <option value="EASY">EASY</option>
+                  <option value="MEDIUM">MEDIUM</option>
+                  <option value="HARD">HARD</option>
+                </select>
+              </div>
+
+              <div className="col-span-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Dietary Preferences
+                </label>
+                <input
+                  type="text"
+                  value={dietary}
+                  onChange={(e) => setDietary(e.target.value)}
+                  placeholder="e.g. Vegetarian, Vegan, Gluten-Free"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+                />
+              </div>
+
+              <div className="col-span-2">
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Tags (comma separated)
+                </label>
+                <input
+                  type="text"
+                  value={tags}
+                  onChange={(e) => setTags(e.target.value)}
+                  placeholder="e.g. Pasta, Italian, Quick, Dinner"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+                />
+              </div>
+            </div>
           </div>
 
-          {/* Ingredients */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <label className="text-sm font-medium text-gray-700">
-                Ingredients *
-              </label>
+          {/* INGREDIENTS LIST */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between border-b pb-2">
+              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                3. Ingredients List *
+              </h3>
               <button
                 type="button"
                 onClick={addIngredient}
-                className="text-sm font-medium text-indigo-600 hover:text-indigo-800"
+                className="text-xs font-bold text-amber-600 hover:text-amber-700"
               >
                 + Add Ingredient
               </button>
             </div>
 
             <div className="space-y-3">
-              {ingredients.map((ingredient, index) => (
-                <div key={index} className="flex items-center gap-3">
+              {ingredients.map((ing, idx) => (
+                <div key={idx} className="flex items-center gap-3">
                   <input
                     type="text"
-                    value={ingredient.name}
-                    onChange={(e) =>
-                      updateIngredient(index, 'name', e.target.value)
-                    }
-                    placeholder="Ingredient name"
-                    className="flex-1 px-4 py-2 border border-gray-200 rounded-xl bg-gray-50"
+                    value={ing.name}
+                    onChange={(e) => updateIngredient(idx, 'name', e.target.value)}
+                    placeholder="Ingredient name (e.g. Fresh Paneer)"
+                    className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none"
                   />
                   <input
                     type="text"
-                    value={ingredient.quantity}
-                    onChange={(e) =>
-                      updateIngredient(index, 'quantity', e.target.value)
-                    }
-                    placeholder="Quantity"
-                    className="w-40 px-4 py-2 border border-gray-200 rounded-xl bg-gray-50"
+                    value={ing.quantity}
+                    onChange={(e) => updateIngredient(idx, 'quantity', e.target.value)}
+                    placeholder="Quantity (e.g. 200)"
+                    className="w-28 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={ing.unit || ''}
+                    onChange={(e) => updateIngredient(idx, 'unit', e.target.value)}
+                    placeholder="Unit (e.g. g, cups, tbsp)"
+                    className="w-28 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none"
                   />
                   {ingredients.length > 1 && (
                     <button
                       type="button"
-                      onClick={() => removeIngredient(index)}
-                      className="text-lg text-red-500 hover:text-red-700"
+                      onClick={() => removeIngredient(idx)}
+                      className="text-rose-500 hover:text-rose-700 text-sm font-bold p-1"
                     >
-                      ×
+                      ✕
                     </button>
                   )}
                 </div>
@@ -230,25 +401,68 @@ export default function CreateRecipe() {
             </div>
           </div>
 
-          {/* Description */}
-          <div>
-            <label className="block mb-2 text-sm font-medium text-gray-700">
-              Description
-            </label>
+          {/* STEP-BY-STEP INSTRUCTIONS */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between border-b pb-2">
+              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                4. Step-by-Step Instructions
+              </h3>
+              <button
+                type="button"
+                onClick={addInstructionStep}
+                className="text-xs font-bold text-amber-600 hover:text-amber-700"
+              >
+                + Add Step
+              </button>
+            </div>
 
-            <div className="overflow-hidden border border-gray-200 rounded-xl bg-gray-50">
+            <div className="space-y-3">
+              {instructions.map((stepText, idx) => (
+                <div key={idx} className="flex items-start gap-3">
+                  <span className="w-7 h-7 rounded-full bg-amber-500 text-white font-bold text-xs flex items-center justify-center flex-shrink-0 mt-1">
+                    {idx + 1}
+                  </span>
+                  <textarea
+                    value={stepText}
+                    onChange={(e) => updateInstructionStep(idx, e.target.value)}
+                    placeholder={`Step ${idx + 1} instruction...`}
+                    rows={2}
+                    className="flex-1 rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm outline-none"
+                  />
+                  {instructions.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => removeInstructionStep(idx)}
+                      className="text-rose-500 hover:text-rose-700 text-sm font-bold p-1 mt-1"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* DESCRIPTION RICH EDITOR */}
+          <div className="space-y-2">
+            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider border-b pb-2">
+              5. Recipe Overview & Description
+            </h3>
+            <div className="border border-slate-200 rounded-xl bg-slate-50 overflow-hidden">
               <EditorContent editor={editor} />
             </div>
           </div>
 
-          {/* Submit */}
-          <button
-            type="submit"
-            disabled={loading || !isFormValid}
-            className="w-full py-3 font-semibold text-white transition rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:opacity-95 disabled:opacity-60"
-          >
-            {loading ? 'Saving...' : 'Save Recipe'}
-          </button>
+          {/* SUBMIT BUTTON */}
+          <div className="pt-4">
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-3.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white font-bold rounded-xl shadow-md transition disabled:opacity-60 text-sm"
+            >
+              {loading ? 'Creating Recipe...' : 'Publish Recipe'}
+            </button>
+          </div>
         </form>
       </div>
     </div>

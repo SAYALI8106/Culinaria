@@ -1,175 +1,291 @@
-import { useState } from 'react';
-import { searchRecipes } from '../api/public';
+import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { searchRecipes } from '../api/recipe.api';
+import { getCategories } from '../api/public';
 import RecipeCard from '../components/RecipeCard';
-import type { Recipe } from '../components/RecipeCard';
+import type { Recipe, SearchQueryParams } from '../types/recipe';
 
-const EmptyState = ({ query }: { query: string }) => (
-  <div className="flex flex-col items-center justify-center py-20 text-gray-400">
-    <svg
-      className="w-14 h-14 mb-4 opacity-40"
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={1.5}
-        d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 15.803 7.5 7.5 0 0015.803 15.803z"
-      />
-    </svg>
-    <p className="text-base font-medium text-gray-500">No results found</p>
-    {query.trim().length > 0 && (
-      <p className="text-sm text-gray-400 mt-1">
-        We couldn't find any recipes matching{' '}
-        <span className="font-semibold text-gray-500">"{query}"</span>
-      </p>
-    )}
-    <p className="text-sm text-gray-400 mt-1">Try a different keyword.</p>
-  </div>
-);
+interface Category {
+  id: string;
+  name: string;
+}
 
-const SearchPage = () => {
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Recipe[]>([]);
-  const [hasSearched, setHasSearched] = useState<boolean>(false);
-  const [loading, setLoading] = useState<boolean>(false);
+export default function SearchPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const handleSearch = async () => {
-    if (!query.trim()) return;
+  // State initialized from URL query params
+  const [query, setQuery] = useState(searchParams.get('q') || '');
+  const [categoryId, setCategoryId] = useState(searchParams.get('categoryId') || '');
+  const [cuisine, setCuisine] = useState(searchParams.get('cuisine') || '');
+  const [difficulty, setDifficulty] = useState(searchParams.get('difficulty') || '');
+  const [dietary, setDietary] = useState(searchParams.get('dietary') || '');
+  const [maxPrepTime, setMaxPrepTime] = useState<number | undefined>(
+    searchParams.get('maxPrepTime') ? Number(searchParams.get('maxPrepTime')) : undefined,
+  );
+  const [sortBy, setSortBy] = useState<SearchQueryParams['sortBy']>(
+    (searchParams.get('sortBy') as SearchQueryParams['sortBy']) || 'newest',
+  );
 
-    setLoading(true);
-    setHasSearched(true);
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
 
+  // Fetch Categories on mount
+  useEffect(() => {
+    getCategories()
+      .then(setCategories)
+      .catch(() => {});
+  }, []);
+
+  const performSearch = useCallback(async () => {
     try {
-      const fetched = await searchRecipes(query);
-      setResults(fetched);
-    } catch (error) {
-      console.error(error);
-      setResults([]);
-    } finally {
+      setLoading(true);
+      const params: SearchQueryParams = {
+        q: query.trim() || undefined,
+        categoryId: categoryId || undefined,
+        cuisine: cuisine.trim() || undefined,
+        difficulty: difficulty || undefined,
+        dietary: dietary.trim() || undefined,
+        maxPrepTime: maxPrepTime || undefined,
+        sortBy,
+      };
+
+      const results = await searchRecipes(params);
+      setRecipes(results);
+    } catch (err) {
+      console.error('Search failed:', err);
+      setRecipes([]);
+    } flex: {
       setLoading(false);
     }
+  }, [query, categoryId, cuisine, difficulty, dietary, maxPrepTime, sortBy]);
+
+  // Sync state to URL search params
+  useEffect(() => {
+    const params: Record<string, string> = {};
+    if (query) params.q = query;
+    if (categoryId) params.categoryId = categoryId;
+    if (cuisine) params.cuisine = cuisine;
+    if (difficulty) params.difficulty = difficulty;
+    if (dietary) params.dietary = dietary;
+    if (maxPrepTime) params.maxPrepTime = String(maxPrepTime);
+    if (sortBy) params.sortBy = sortBy;
+
+    setSearchParams(params, { replace: true });
+    performSearch();
+  }, [query, categoryId, cuisine, difficulty, dietary, maxPrepTime, sortBy, setSearchParams, performSearch]);
+
+  const clearAllFilters = () => {
+    setQuery('');
+    setCategoryId('');
+    setCuisine('');
+    setDifficulty('');
+    setDietary('');
+    setMaxPrepTime(undefined);
+    setSortBy('newest');
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') handleSearch();
-  };
+  const hasActiveFilters =
+    query || categoryId || cuisine || difficulty || dietary || maxPrepTime;
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <section className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white py-16">
-        <div className="max-w-7xl mx-auto px-6 text-center">
-          <h1 className="text-4xl font-extrabold tracking-tight">
-            Search Recipes
-          </h1>
-          <p className="text-indigo-200 mt-3">
-            Find recipes by title, ingredients, or category.
+    <div className="min-h-screen bg-amber-50/30 py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-8">
+        {/* HEADER */}
+        <div>
+          <h1 className="text-3xl font-black text-slate-900">Explore & Search Recipes</h1>
+          <p className="text-xs text-slate-500 mt-1">
+            Filter by categories, cuisines, difficulty, cooking time, and dietary preference
           </p>
         </div>
-      </section>
 
-      <div className="max-w-7xl mx-auto px-6 py-16 space-y-12">
-        {/* Page Header */}
-        <div className="text-center">
-          {' '}
-          <h2 className="text-2xl font-bold text-gray-900">
-            Start Searching {' '}
-          </h2>{' '}
-        </div>
-
-        {/* Search Bar */}
-        <div className="flex flex-col sm:flex-row gap-4 max-w-3xl mx-auto">
-          {' '}
-          <div className="relative flex-1">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-              <svg
-                className="w-4 h-4 text-gray-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 15.803 7.5 7.5 0 0015.803 15.803z"
-                />
-              </svg>
-            </div>
+        {/* SEARCH BAR & SORTING HEADER */}
+        <div className="bg-white border border-amber-100 p-4 rounded-2xl shadow-xs flex flex-col md:flex-row gap-4 items-center justify-between">
+          <div className="relative flex-1 w-full">
             <input
-              className="w-full pl-10 pr-4 py-4 rounded-full border border-gray-200 bg-white
-                         text-sm text-gray-900 placeholder-gray-400 shadow
-                         focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-transparent
-                         transition"
+              type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Search recipes..."
+              placeholder="Search by recipe title, ingredients, or keywords..."
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:ring-2 focus:ring-amber-500 outline-none"
             />
-          </div>
-          <button
-            onClick={handleSearch}
-            disabled={loading}
-            className="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-full
-                       bg-indigo-600 text-white text-sm font-semibold shadow-lg
-                       hover:bg-indigo-700 active:scale-95 disabled:opacity-60
-                       transition"
-          >
-            {loading ? (
-              <>
-                <svg
-                  className="w-4 h-4 animate-spin"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  />
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8v8H4z"
-                  />
-                </svg>
-                Searching…
-              </>
-            ) : (
-              'Search'
+            <span className="absolute left-3 top-2.5 text-slate-400">🔍</span>
+            {query && (
+              <button
+                onClick={() => setQuery('')}
+                className="absolute right-3 top-2.5 text-xs text-slate-400 hover:text-slate-600"
+              >
+                ✕
+              </button>
             )}
-          </button>
+          </div>
+
+          <div className="flex items-center gap-3 w-full md:w-auto justify-between">
+            <label className="text-xs font-bold text-slate-700 whitespace-nowrap">
+              Sort By:
+            </label>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SearchQueryParams['sortBy'])}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 outline-none"
+            >
+              <option value="newest">Latest Published</option>
+              <option value="popular">Most Popular (Likes)</option>
+              <option value="rating">Highest Rated</option>
+              <option value="cookTime">Fastest to Cook</option>
+              <option value="oldest">Oldest</option>
+            </select>
+          </div>
         </div>
 
-        {/* Results */}
-        {hasSearched && (
-          <div>
-            {results.length > 0 ? (
-              <>
-                <p className="text-sm text-gray-500 mb-5">
-                  {results.length} {results.length === 1 ? 'result' : 'results'}{' '}
-                  for{' '}
-                  <span className="font-semibold text-gray-700">"{query}"</span>
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {results.map((recipe) => (
-                    <RecipeCard key={recipe.id} recipe={recipe} />
-                  ))}
-                </div>
-              </>
+        {/* LAYOUT: SIDEBAR FILTERS + MAIN RESULTS */}
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+          {/* FILTER PANEL */}
+          <aside className="bg-white border border-amber-100 p-6 rounded-2xl shadow-xs space-y-6 h-fit">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h2 className="font-bold text-slate-900 text-sm">Filters</h2>
+              {hasActiveFilters && (
+                <button
+                  onClick={clearAllFilters}
+                  className="text-xs font-semibold text-rose-600 hover:text-rose-700"
+                >
+                  Clear All
+                </button>
+              )}
+            </div>
+
+            {/* Category Filter */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-2">
+                Category
+              </label>
+              <select
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none"
+              >
+                <option value="">All Categories</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Cuisine Filter */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-2">
+                Cuisine
+              </label>
+              <input
+                type="text"
+                value={cuisine}
+                onChange={(e) => setCuisine(e.target.value)}
+                placeholder="e.g. Indian, Italian, Chinese"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none"
+              />
+            </div>
+
+            {/* Difficulty Filter */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-2">
+                Difficulty Level
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {['', 'EASY', 'MEDIUM', 'HARD'].map((diff) => (
+                  <button
+                    key={diff}
+                    type="button"
+                    onClick={() => setDifficulty(diff)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                      difficulty === diff
+                        ? 'bg-amber-500 text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    {diff === '' ? 'All' : diff}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Dietary Preference */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-2">
+                Dietary Preference
+              </label>
+              <input
+                type="text"
+                value={dietary}
+                onChange={(e) => setDietary(e.target.value)}
+                placeholder="e.g. Vegetarian, Gluten-Free"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none"
+              />
+            </div>
+
+            {/* Max Prep Time Slider */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-2">
+                Max Prep Time: {maxPrepTime ? `${maxPrepTime} mins` : 'Any'}
+              </label>
+              <input
+                type="range"
+                min="5"
+                max="120"
+                step="5"
+                value={maxPrepTime || 120}
+                onChange={(e) => setMaxPrepTime(Number(e.target.value))}
+                className="w-full accent-amber-500"
+              />
+              <div className="flex justify-between text-[10px] text-slate-400 mt-1">
+                <span>5m</span>
+                <span>60m</span>
+                <span>120m+</span>
+              </div>
+            </div>
+          </aside>
+
+          {/* MAIN RESULTS GRID */}
+          <main className="lg:col-span-3 space-y-6">
+            <div className="flex items-center justify-between text-xs text-slate-500">
+              <span>
+                Found <strong className="text-slate-900">{recipes.length}</strong> recipes
+              </span>
+            </div>
+
+            {loading ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <div key={i} className="h-64 bg-slate-200 animate-pulse rounded-2xl" />
+                ))}
+              </div>
+            ) : recipes.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {recipes.map((r) => (
+                  <RecipeCard key={r.id} recipe={r} />
+                ))}
+              </div>
             ) : (
-              <EmptyState query={query} />
+              <div className="bg-white border border-amber-100 rounded-2xl p-12 text-center space-y-4 shadow-xs">
+                <div className="text-4xl">🔍</div>
+                <h3 className="text-lg font-bold text-slate-900">No matching recipes found</h3>
+                <p className="text-slate-500 text-xs max-w-sm mx-auto">
+                  Try adjusting your search keywords, clearing active filters, or expanding your prep time limit.
+                </p>
+                {hasActiveFilters && (
+                  <button
+                    onClick={clearAllFilters}
+                    className="px-4 py-2 bg-amber-500 text-white font-bold text-xs rounded-xl hover:bg-amber-600 transition"
+                  >
+                    Reset Filters
+                  </button>
+                )}
+              </div>
             )}
-          </div>
-        )}
+          </main>
+        </div>
       </div>
     </div>
   );
-};
-
-export default SearchPage;
+}

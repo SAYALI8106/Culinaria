@@ -1,4 +1,4 @@
-const BASE_URL = import.meta.env.VITE_API_URL;
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
 const API = `${BASE_URL}/auth`;
 
 export const register = async (data: {
@@ -59,4 +59,30 @@ export const getMe = async () => {
   }
 
   return res.json();
+};
+
+export const updateProfile = async (data: {
+  name: string;
+  bio?: string;
+  avatarUrl?: string;
+}) => {
+  const token = localStorage.getItem('token');
+  if (!token) throw new Error('Unauthorized');
+
+  const res = await fetch(`${BASE_URL}/users/me`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+
+  const result = await res.json();
+
+  if (!res.ok) {
+    throw new Error(result?.message || 'Failed to update profile');
+  }
+
+  return result;
 };

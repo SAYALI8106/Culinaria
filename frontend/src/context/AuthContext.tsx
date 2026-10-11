@@ -1,18 +1,14 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { getMe, logout } from '../api/auth';
-
-type User = {
-  id: string;
-  name: string;
-  email: string;
-};
+import type { User } from '../types/user';
 
 type AuthContextType = {
   user: User | null;
   loading: boolean;
   setUser: (u: User | null) => void;
   logoutUser: () => void;
+  updateUser: (updatedFields: Partial<User>) => void;
 };
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -24,13 +20,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const initializeAuth = async () => {
       try {
-        const user = await getMe();
+        const currentUser = await getMe();
 
-        if (!user) {
+        if (!currentUser) {
           localStorage.removeItem('token');
         }
 
-        setUser(user);
+        setUser(currentUser);
       } catch {
         localStorage.removeItem('token');
         setUser(null);
@@ -47,8 +43,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setUser(null);
   };
 
+  const updateUser = (updatedFields: Partial<User>) => {
+    setUser((prev) => (prev ? { ...prev, ...updatedFields } : null));
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, setUser, logoutUser }}>
+    <AuthContext.Provider
+      value={{ user, loading, setUser, logoutUser, updateUser }}
+    >
       {children}
     </AuthContext.Provider>
   );
