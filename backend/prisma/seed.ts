@@ -1,149 +1,301 @@
 import 'dotenv/config';
-import { PrismaClient } from '@prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { Pool } from 'pg';
+import { PrismaClient, Role, Difficulty } from '@prisma/client';
+import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
+import path from 'path';
 import bcrypt from 'bcrypt';
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
-
-const adapter = new PrismaPg(pool);
-
-const prisma = new PrismaClient({
-  adapter,
-});
+const dbPath = path.resolve(__dirname, './dev.db');
+const adapter = new PrismaBetterSqlite3({ url: dbPath });
+const prisma = new PrismaClient({ adapter });
 
 async function main() {
-  const passwordHash = await bcrypt.hash('password123', 10);
+  console.log('🌱 Starting database seed...');
 
-  const user = await prisma.user.upsert({
-    where: { email: '[chef@recipes.com](mailto:chef@recipes.com)' },
-    update: {},
-create: {
-name: "Chef Maria",
-email: "[chef@recipes.com](mailto:chef@recipes.com)",
-passwordHash
-}
-})
+  // Reset existing data in order
+  await prisma.review.deleteMany();
+  await prisma.like.deleteMany();
+  await prisma.instruction.deleteMany();
+  await prisma.ingredient.deleteMany();
+  await prisma.recipe.deleteMany();
+  await prisma.category.deleteMany();
+  await prisma.user.deleteMany();
 
-const data = {
+  const userPasswordHash = await bcrypt.hash('password123', 10);
+  const adminPasswordHash = await bcrypt.hash('admin123', 10);
 
-
-Breakfast: [
-  { title:"Buttermilk Pancakes", description:"Mix flour, sugar, baking powder and salt. Whisk buttermilk, eggs and melted butter separately. Combine both mixtures until smooth. Cook batter on a hot buttered pan until bubbles form, flip and cook until golden.", ingredients:[{name:"Flour",quantity:"1 cup"},{name:"Buttermilk",quantity:"1 cup"},{name:"Egg",quantity:"1"}] },
-  { title:"Classic French Toast", description:"Beat eggs with milk, cinnamon and vanilla. Dip bread slices into mixture and cook on buttered skillet until golden brown. Serve with maple syrup.", ingredients:[{name:"Bread",quantity:"4 slices"},{name:"Eggs",quantity:"2"},{name:"Milk",quantity:"1/2 cup"}] },
-  { title:"Avocado Egg Toast", description:"Toast sourdough bread. Mash avocado with lemon juice and salt. Spread on toast and top with a poached egg and chili flakes.", ingredients:[{name:"Bread",quantity:"2 slices"},{name:"Avocado",quantity:"1"},{name:"Egg",quantity:"1"}] },
-  { title:"Banana Oatmeal", description:"Cook oats in milk over medium heat while stirring. Add mashed banana and honey. Cook until creamy and serve warm.", ingredients:[{name:"Oats",quantity:"1/2 cup"},{name:"Milk",quantity:"1 cup"},{name:"Banana",quantity:"1"}] },
-  { title:"Spinach Omelette", description:"Whisk eggs with salt and pepper. Cook in skillet and add spinach and onions. Fold and cook until eggs set.", ingredients:[{name:"Eggs",quantity:"3"},{name:"Spinach",quantity:"1/4 cup"},{name:"Onion",quantity:"2 tbsp"}] },
-  { title:"Breakfast Burrito", description:"Scramble eggs with onions and peppers. Fill warm tortilla with eggs, cheese and salsa. Roll tightly and toast lightly.", ingredients:[{name:"Eggs",quantity:"2"},{name:"Tortilla",quantity:"1"},{name:"Cheese",quantity:"1/4 cup"}] },
-  { title:"Greek Yogurt Parfait", description:"Layer yogurt with granola and berries in a glass. Repeat layers and drizzle honey before serving.", ingredients:[{name:"Greek yogurt",quantity:"1 cup"},{name:"Granola",quantity:"1/2 cup"},{name:"Berries",quantity:"1/4 cup"}] },
-  { title:"Peanut Butter Banana Toast", description:"Toast bread slices. Spread peanut butter and top with sliced bananas and honey.", ingredients:[{name:"Bread",quantity:"2 slices"},{name:"Peanut butter",quantity:"2 tbsp"},{name:"Banana",quantity:"1"}] },
-  { title:"Egg Muffins", description:"Mix eggs, diced vegetables and cheese. Pour into muffin tin and bake at 180°C for 15 minutes.", ingredients:[{name:"Eggs",quantity:"4"},{name:"Bell pepper",quantity:"1/4 cup"},{name:"Cheese",quantity:"1/4 cup"}] },
-  { title:"Classic Porridge", description:"Simmer oats in milk while stirring continuously. Add sugar and cook until thick and creamy.", ingredients:[{name:"Oats",quantity:"1/2 cup"},{name:"Milk",quantity:"1 cup"},{name:"Sugar",quantity:"1 tbsp"}] }
-],
-
-Lunch: [
-  { title:"Chicken Caesar Salad", description:"Grill seasoned chicken breast and slice. Toss romaine lettuce with Caesar dressing, croutons and parmesan. Top with chicken.", ingredients:[{name:"Chicken breast",quantity:"1"},{name:"Romaine lettuce",quantity:"1 cup"},{name:"Parmesan",quantity:"2 tbsp"}] },
-  { title:"Grilled Cheese Sandwich", description:"Butter two bread slices. Add cheddar cheese between them and grill until bread is golden and cheese melts.", ingredients:[{name:"Bread",quantity:"2 slices"},{name:"Cheddar",quantity:"2 slices"},{name:"Butter",quantity:"1 tbsp"}] },
-  { title:"Vegetable Fried Rice", description:"Stir fry garlic, vegetables and cooked rice in soy sauce and sesame oil until heated through.", ingredients:[{name:"Cooked rice",quantity:"1 cup"},{name:"Carrot",quantity:"1/4 cup"},{name:"Soy sauce",quantity:"1 tbsp"}] },
-  { title:"Chicken Wrap", description:"Fill tortilla with grilled chicken, lettuce, tomato and yogurt sauce. Roll tightly and slice.", ingredients:[{name:"Tortilla",quantity:"1"},{name:"Chicken",quantity:"100g"},{name:"Lettuce",quantity:"1/4 cup"}] },
-  { title:"Tomato Basil Pasta", description:"Cook pasta. Simmer tomatoes, garlic and olive oil into sauce. Toss pasta with basil and parmesan.", ingredients:[{name:"Pasta",quantity:"1 cup"},{name:"Tomato",quantity:"2"},{name:"Basil",quantity:"2 tbsp"}] },
-  { title:"Quinoa Salad", description:"Mix cooked quinoa with cucumber, tomato, lemon juice and olive oil.", ingredients:[{name:"Quinoa",quantity:"1 cup"},{name:"Cucumber",quantity:"1/2"},{name:"Tomato",quantity:"1"}] },
-  { title:"Chicken Noodle Soup", description:"Simmer chicken, carrots, celery and noodles in broth until vegetables are tender.", ingredients:[{name:"Chicken",quantity:"100g"},{name:"Noodles",quantity:"1/2 cup"},{name:"Carrot",quantity:"1"}] },
-  { title:"Veggie Burger", description:"Grill vegetable patty and assemble with lettuce, tomato and burger bun.", ingredients:[{name:"Burger bun",quantity:"1"},{name:"Veg patty",quantity:"1"},{name:"Tomato",quantity:"2 slices"}] },
-  { title:"Tuna Sandwich", description:"Mix tuna with mayo and lemon juice. Spread on bread with lettuce.", ingredients:[{name:"Tuna",quantity:"1/2 cup"},{name:"Bread",quantity:"2 slices"},{name:"Mayo",quantity:"1 tbsp"}] },
-  { title:"Greek Salad", description:"Combine cucumber, tomato, olives and feta. Toss with olive oil and oregano.", ingredients:[{name:"Cucumber",quantity:"1/2"},{name:"Feta",quantity:"1/4 cup"},{name:"Olives",quantity:"2 tbsp"}] }
-],
-
-Dinner: [
-  { title:"Spaghetti Bolognese", description:"Cook minced beef with onion and garlic. Add tomato sauce and simmer. Toss with cooked spaghetti.", ingredients:[{name:"Spaghetti",quantity:"1 cup"},{name:"Minced beef",quantity:"100g"},{name:"Tomato sauce",quantity:"1 cup"}] },
-  { title:"Butter Chicken", description:"Marinate chicken in yogurt and spices. Cook in tomato butter sauce until tender.", ingredients:[{name:"Chicken",quantity:"200g"},{name:"Tomato puree",quantity:"1 cup"},{name:"Butter",quantity:"2 tbsp"}] },
-  { title:"Vegetable Stir Fry", description:"Stir fry mixed vegetables in sesame oil with soy sauce until crisp.", ingredients:[{name:"Broccoli",quantity:"1/2 cup"},{name:"Carrot",quantity:"1/4 cup"},{name:"Soy sauce",quantity:"1 tbsp"}] },
-  { title:"Beef Tacos", description:"Cook ground beef with taco seasoning. Fill tortillas with beef, lettuce and salsa.", ingredients:[{name:"Ground beef",quantity:"150g"},{name:"Taco shell",quantity:"2"},{name:"Lettuce",quantity:"1/4 cup"}] },
-  { title:"Chicken Alfredo Pasta", description:"Cook pasta and toss with cream, garlic and parmesan sauce with grilled chicken.", ingredients:[{name:"Pasta",quantity:"1 cup"},{name:"Chicken",quantity:"100g"},{name:"Cream",quantity:"1/2 cup"}] },
-  { title:"Shrimp Fried Rice", description:"Stir fry shrimp with rice, eggs and vegetables with soy sauce.", ingredients:[{name:"Shrimp",quantity:"100g"},{name:"Rice",quantity:"1 cup"},{name:"Egg",quantity:"1"}] },
-  { title:"Mushroom Risotto", description:"Cook arborio rice slowly with broth, mushrooms and parmesan until creamy.", ingredients:[{name:"Arborio rice",quantity:"1 cup"},{name:"Mushroom",quantity:"1/2 cup"},{name:"Parmesan",quantity:"2 tbsp"}] },
-  { title:"Baked Salmon", description:"Season salmon with lemon, garlic and herbs and bake at 180°C for 15 minutes.", ingredients:[{name:"Salmon",quantity:"200g"},{name:"Lemon",quantity:"1"},{name:"Garlic",quantity:"2 cloves"}] },
-  { title:"Paneer Tikka Masala", description:"Grill paneer cubes and simmer in tomato cream curry sauce.", ingredients:[{name:"Paneer",quantity:"200g"},{name:"Tomato",quantity:"2"},{name:"Cream",quantity:"1/4 cup"}] },
-  { title:"Roast Chicken", description:"Season whole chicken with herbs and roast in oven until golden.", ingredients:[{name:"Chicken",quantity:"1"},{name:"Garlic",quantity:"3 cloves"},{name:"Olive oil",quantity:"2 tbsp"}] }
-],
-
-Dessert: [
-  { title:"Chocolate Brownies", description:"Mix cocoa, flour, sugar and eggs. Bake batter at 180°C for 25 minutes until fudgy.", ingredients:[{name:"Cocoa powder",quantity:"1/2 cup"},{name:"Flour",quantity:"1 cup"},{name:"Egg",quantity:"2"}] },
-  { title:"Vanilla Cupcakes", description:"Beat butter and sugar. Add eggs and flour. Bake batter in cupcake tins for 20 minutes.", ingredients:[{name:"Flour",quantity:"1 cup"},{name:"Sugar",quantity:"1 cup"},{name:"Egg",quantity:"2"}] },
-  { title:"Apple Pie", description:"Fill pie crust with cinnamon apples and bake until crust is golden.", ingredients:[{name:"Apple",quantity:"3"},{name:"Sugar",quantity:"1/2 cup"},{name:"Pie crust",quantity:"1"}] },
-  { title:"Cheesecake", description:"Blend cream cheese, sugar and eggs. Bake on biscuit crust until set.", ingredients:[{name:"Cream cheese",quantity:"200g"},{name:"Sugar",quantity:"1/2 cup"},{name:"Egg",quantity:"2"}] },
-  { title:"Chocolate Lava Cake", description:"Bake chocolate batter briefly so center stays molten.", ingredients:[{name:"Chocolate",quantity:"100g"},{name:"Butter",quantity:"50g"},{name:"Egg",quantity:"2"}] },
-  { title:"Banana Bread", description:"Mix mashed bananas with flour, sugar and eggs. Bake loaf until firm.", ingredients:[{name:"Banana",quantity:"3"},{name:"Flour",quantity:"1.5 cups"},{name:"Egg",quantity:"2"}] },
-  { title:"Strawberry Shortcake", description:"Layer biscuits with strawberries and whipped cream.", ingredients:[{name:"Strawberries",quantity:"1 cup"},{name:"Cream",quantity:"1/2 cup"},{name:"Biscuits",quantity:"2"}] },
-  { title:"Ice Cream Sundae", description:"Top vanilla ice cream with chocolate syrup, nuts and cherries.", ingredients:[{name:"Ice cream",quantity:"2 scoops"},{name:"Chocolate syrup",quantity:"2 tbsp"},{name:"Nuts",quantity:"1 tbsp"}] },
-  { title:"Chocolate Chip Cookies", description:"Mix butter, sugar, flour and chocolate chips. Bake until golden.", ingredients:[{name:"Flour",quantity:"1 cup"},{name:"Butter",quantity:"1/2 cup"},{name:"Chocolate chips",quantity:"1/2 cup"}] },
-  { title:"Tiramisu", description:"Layer espresso soaked ladyfingers with mascarpone cream and cocoa.", ingredients:[{name:"Ladyfingers",quantity:"10"},{name:"Mascarpone",quantity:"200g"},{name:"Coffee",quantity:"1 cup"}] }
-],
-
-Snack: [
-  { title:"Loaded Nachos", description:"Bake tortilla chips with cheese, beans and jalapeños until melted.", ingredients:[{name:"Tortilla chips",quantity:"1 cup"},{name:"Cheese",quantity:"1/2 cup"},{name:"Beans",quantity:"1/4 cup"}] },
-  { title:"Garlic Bread", description:"Spread garlic butter on bread and bake until crisp.", ingredients:[{name:"Bread",quantity:"4 slices"},{name:"Butter",quantity:"2 tbsp"},{name:"Garlic",quantity:"2 cloves"}] },
-  { title:"Veg Spring Rolls", description:"Fill wrappers with vegetables and fry until crispy.", ingredients:[{name:"Spring roll wrapper",quantity:"6"},{name:"Cabbage",quantity:"1/2 cup"},{name:"Carrot",quantity:"1/4 cup"}] },
-  { title:"Chicken Nuggets", description:"Coat chicken pieces in breadcrumbs and fry until golden.", ingredients:[{name:"Chicken",quantity:"200g"},{name:"Breadcrumbs",quantity:"1 cup"},{name:"Egg",quantity:"1"}] },
-  { title:"Popcorn", description:"Heat kernels in oil until they pop. Season with salt.", ingredients:[{name:"Popcorn kernels",quantity:"1/2 cup"},{name:"Oil",quantity:"1 tbsp"},{name:"Salt",quantity:"1 tsp"}] },
-  { title:"Fruit Chaat", description:"Mix chopped fruits with lemon juice and chaat masala.", ingredients:[{name:"Apple",quantity:"1"},{name:"Banana",quantity:"1"},{name:"Orange",quantity:"1"}] },
-  { title:"Cheese Balls", description:"Mix cheese with breadcrumbs, form balls and fry until crispy.", ingredients:[{name:"Cheese",quantity:"1 cup"},{name:"Breadcrumbs",quantity:"1 cup"},{name:"Egg",quantity:"1"}] },
-  { title:"Roasted Chickpeas", description:"Roast seasoned chickpeas in oven until crunchy.", ingredients:[{name:"Chickpeas",quantity:"1 cup"},{name:"Olive oil",quantity:"1 tbsp"},{name:"Paprika",quantity:"1 tsp"}] },
-  { title:"Hummus with Pita", description:"Blend chickpeas, tahini, garlic and lemon juice into creamy dip.", ingredients:[{name:"Chickpeas",quantity:"1 cup"},{name:"Tahini",quantity:"2 tbsp"},{name:"Garlic",quantity:"1 clove"}] },
-  { title:"Potato Wedges", description:"Bake seasoned potato wedges until crispy.", ingredients:[{name:"Potato",quantity:"2"},{name:"Olive oil",quantity:"1 tbsp"},{name:"Salt",quantity:"1 tsp"}] }
-],
-
-Drink: [
-  { title:"Mango Smoothie", description:"Blend mango with yogurt, milk and honey until smooth.", ingredients:[{name:"Mango",quantity:"1 cup"},{name:"Yogurt",quantity:"1/2 cup"},{name:"Milk",quantity:"1/2 cup"}] },
-  { title:"Strawberry Milkshake", description:"Blend strawberries, milk and ice cream until creamy.", ingredients:[{name:"Strawberries",quantity:"1 cup"},{name:"Milk",quantity:"1 cup"},{name:"Ice cream",quantity:"1 scoop"}] },
-  { title:"Lemon Iced Tea", description:"Brew tea and chill. Add lemon juice and sugar before serving.", ingredients:[{name:"Tea",quantity:"1 cup"},{name:"Lemon",quantity:"1"},{name:"Sugar",quantity:"1 tbsp"}] },
-  { title:"Cold Coffee", description:"Blend chilled coffee with milk, sugar and ice.", ingredients:[{name:"Coffee",quantity:"1 cup"},{name:"Milk",quantity:"1 cup"},{name:"Sugar",quantity:"1 tbsp"}] },
-  { title:"Green Smoothie", description:"Blend spinach, banana and apple juice until smooth.", ingredients:[{name:"Spinach",quantity:"1 cup"},{name:"Banana",quantity:"1"},{name:"Apple juice",quantity:"1 cup"}] },
-  { title:"Orange Juice", description:"Freshly squeeze oranges and chill before serving.", ingredients:[{name:"Orange",quantity:"3"}] },
-  { title:"Chocolate Milkshake", description:"Blend milk, chocolate syrup and ice cream.", ingredients:[{name:"Milk",quantity:"1 cup"},{name:"Chocolate syrup",quantity:"2 tbsp"},{name:"Ice cream",quantity:"1 scoop"}] },
-  { title:"Banana Shake", description:"Blend bananas with milk and honey until smooth.", ingredients:[{name:"Banana",quantity:"2"},{name:"Milk",quantity:"1 cup"},{name:"Honey",quantity:"1 tbsp"}] },
-  { title:"Mint Lemonade", description:"Blend lemon juice, mint leaves, sugar and water. Serve chilled.", ingredients:[{name:"Lemon",quantity:"2"},{name:"Mint",quantity:"1 tbsp"},{name:"Sugar",quantity:"1 tbsp"}] },
-  { title:"Iced Latte", description:"Pour espresso over ice and add chilled milk.", ingredients:[{name:"Espresso",quantity:"1 shot"},{name:"Milk",quantity:"1 cup"}] }
-],
-
-
-};
-
-for (const [categoryName, recipes] of Object.entries(data)) {
-
-const category = await prisma.category.upsert({
-  where: { name: categoryName },
-  update: {},
-  create: { name: categoryName }
-});
-
-for (const recipe of recipes) {
-
-  await prisma.recipe.create({
+  // Create Users
+  const user = await prisma.user.create({
     data: {
-      title: recipe.title,
-      description: recipe.description,
-      status: "PUBLISHED",
-      publishedAt: new Date(),
-      authorId: user.id,
-      categoryId: category.id,
-          ingredients: { create: recipe.ingredients },
+      name: 'Chef Maria',
+      email: 'chef@recipes.com',
+      passwordHash: userPasswordHash,
+      role: Role.USER,
+      avatarUrl: 'https://images.unsplash.com/photo-1577219491135-ce391730fb2c?auto=format&fit=crop&w=400&q=80',
+      bio: 'Home chef & food blogger passionate about authentic Italian & Mediterranean flavors.',
     },
   });
 
-    }
+  const adminUser = await prisma.user.create({
+    data: {
+      name: 'Admin Master',
+      email: 'admin@recipes.com',
+      passwordHash: adminPasswordHash,
+      role: Role.ADMIN,
+      avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
+      bio: 'System Administrator & Culinary Director.',
+    },
+  });
 
-    console.log(`✅ 10 recipes added for ${categoryName}`);
+  console.log('✅ Users created: Chef Maria (USER) & Admin Master (ADMIN)');
+
+  // Categories & Recipes Data
+  const categoriesData = [
+    {
+      name: 'Breakfast',
+      recipes: [
+        {
+          title: 'Fluffy Buttermilk Pancakes',
+          description: '<p>Classic golden pancakes served with real maple syrup, fresh berries, and whipped butter.</p>',
+          imageUrl: 'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?auto=format&fit=crop&w=800&q=80',
+          prepTime: 10,
+          cookTime: 15,
+          servings: 4,
+          difficulty: Difficulty.EASY,
+          cuisine: 'American',
+          dietary: 'Vegetarian',
+          tags: 'Pancakes,Breakfast,Sweet',
+          ingredients: [
+            { name: 'All-Purpose Flour', quantity: '2', unit: 'cups' },
+            { name: 'Buttermilk', quantity: '1.5', unit: 'cups' },
+            { name: 'Eggs', quantity: '2', unit: 'large' },
+            { name: 'Unsalted Butter (Melted)', quantity: '3', unit: 'tbsp' },
+            { name: 'Baking Powder', quantity: '2', unit: 'tsp' },
+            { name: 'Maple Syrup', quantity: '1/2', unit: 'cup' }
+          ],
+          instructions: [
+            'Whisk flour, sugar, baking powder, and salt together in a large bowl.',
+            'In a separate bowl, whisk buttermilk, eggs, and melted butter.',
+            'Pour wet ingredients into dry ingredients and gently fold until just combined. Do not overmix!',
+            'Heat a buttered skillet over medium heat. Pour 1/4 cup batter per pancake.',
+            'Cook until bubbles form on surface, flip and cook 1-2 minutes until golden brown. Serve hot with syrup.'
+          ]
+        },
+        {
+          title: 'Avocado & Poached Egg Toast',
+          description: '<p>Artisanal sourdough topped with creamy smashed avocado, poached eggs, radish slices, and red pepper flakes.</p>',
+          imageUrl: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=800&q=80',
+          prepTime: 10,
+          cookTime: 10,
+          servings: 2,
+          difficulty: Difficulty.EASY,
+          cuisine: 'Continental',
+          dietary: 'Vegetarian',
+          tags: 'Healthy,Avocado,Toast,Eggs',
+          ingredients: [
+            { name: 'Sourdough Bread', quantity: '2', unit: 'slices' },
+            { name: 'Ripe Avocados', quantity: '1.5', unit: 'whole' },
+            { name: 'Fresh Eggs', quantity: '2', unit: 'large' },
+            { name: 'Lemon Juice', quantity: '1', unit: 'tbsp' },
+            { name: 'Chili Flakes & Sea Salt', quantity: '1', unit: 'pinch' }
+          ],
+          instructions: [
+            'Toast sourdough slices until crispy and golden.',
+            'Mash avocados with lemon juice, sea salt, and black pepper in a bowl.',
+            'Bring a small pot of water with 1 tbsp vinegar to a gentle simmer. Swirl water and drop eggs inside to poach for 3 minutes.',
+            'Spread smashed avocado over toast, top with poached eggs, and sprinkle red pepper flakes.'
+          ]
+        }
+      ]
+    },
+    {
+      name: 'Main Course',
+      recipes: [
+        {
+          title: 'Creamy Paneer Butter Masala',
+          description: '<p>Rich Indian cottage cheese curry in a velvety spiced tomato, cashews, and butter gravy.</p>',
+          imageUrl: 'https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=800&q=80',
+          prepTime: 20,
+          cookTime: 25,
+          servings: 4,
+          difficulty: Difficulty.MEDIUM,
+          cuisine: 'Indian',
+          dietary: 'Vegetarian,Gluten-Free',
+          tags: 'Paneer,Indian,Curry,Butter',
+          ingredients: [
+            { name: 'Paneer Cubes', quantity: '300', unit: 'g' },
+            { name: 'Tomato Puree', quantity: '2', unit: 'cups' },
+            { name: 'Butter', quantity: '3', unit: 'tbsp' },
+            { name: 'Heavy Cream', quantity: '1/4', unit: 'cup' },
+            { name: 'Cashew Paste', quantity: '2', unit: 'tbsp' },
+            { name: 'Garam Masala & Kasuri Methi', quantity: '1', unit: 'tsp' }
+          ],
+          instructions: [
+            'Heat 2 tbsp butter in a pan. Sauté ginger-garlic paste and onions until golden.',
+            'Add tomato puree, cashew paste, chili powder, and coriander powder. Cook until oil separates.',
+            'Pour in 1 cup warm water and bring gravy to a simmer.',
+            'Add paneer cubes, garam masala, and kasuri methi. Simmer gently for 5 minutes.',
+            'Stir in heavy cream and garnish with fresh cilantro. Serve with garlic naan.'
+          ]
+        },
+        {
+          title: 'Classic Italian Spaghetti Bolognese',
+          description: '<p>Slow-simmered rich beef ragù over al dente spaghetti topped with fresh basil and Parmigiano-Reggiano.</p>',
+          imageUrl: 'https://images.unsplash.com/photo-1621996346565-e3d5d6281270?auto=format&fit=crop&w=800&q=80',
+          prepTime: 15,
+          cookTime: 45,
+          servings: 4,
+          difficulty: Difficulty.MEDIUM,
+          cuisine: 'Italian',
+          dietary: 'Non-Vegetarian',
+          tags: 'Pasta,Italian,Bolognese,Beef',
+          ingredients: [
+            { name: 'Spaghetti Pasta', quantity: '400', unit: 'g' },
+            { name: 'Ground Beef', quantity: '400', unit: 'g' },
+            { name: 'San Marzano Crushed Tomatoes', quantity: '800', unit: 'g' },
+            { name: 'Onion, Carrots & Celery Diced', quantity: '1', unit: 'cup' },
+            { name: 'Red Wine', quantity: '1/2', unit: 'cup' },
+            { name: 'Fresh Parmesan Cheese', quantity: '1/2', unit: 'cup' }
+          ],
+          instructions: [
+            'Sauté finely diced carrots, celery, and onions in olive oil until soft.',
+            'Add ground beef and brown thoroughly, breaking up large pieces.',
+            'Pour red wine to deglaze pan and simmer for 5 minutes until reduced.',
+            'Add crushed tomatoes and tomato paste. Cover and simmer on low heat for 40 minutes.',
+            'Boil spaghetti in salted water until al dente. Toss pasta directly into Bolognese sauce and serve with grated parmesan.'
+          ]
+        }
+      ]
+    },
+    {
+      name: 'Dessert',
+      recipes: [
+        {
+          title: 'Decadent Fudgy Chocolate Brownies',
+          description: '<p>Rich dark chocolate brownies with shiny crinkly tops, gooey fudgy centers, and walnuts.</p>',
+          imageUrl: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?auto=format&fit=crop&w=800&q=80',
+          prepTime: 15,
+          cookTime: 25,
+          servings: 9,
+          difficulty: Difficulty.EASY,
+          cuisine: 'American',
+          dietary: 'Vegetarian',
+          tags: 'Chocolate,Brownies,Dessert,Baking',
+          ingredients: [
+            { name: 'Dark Chocolate (70%)', quantity: '200', unit: 'g' },
+            { name: 'Unsalted Butter', quantity: '150', unit: 'g' },
+            { name: 'Granulated Sugar', quantity: '1', unit: 'cup' },
+            { name: 'Eggs', quantity: '3', unit: 'large' },
+            { name: 'Cocoa Powder', quantity: '1/3', unit: 'cup' },
+            { name: 'All-Purpose Flour', quantity: '1/2', unit: 'cup' }
+          ],
+          instructions: [
+            'Melt dark chocolate and butter together in a heatproof bowl set over simmering water.',
+            'Whisk eggs and sugar together vigorously for 3 minutes until pale and fluffy.',
+            'Fold melted chocolate into egg mixture, then sift in cocoa powder and flour.',
+            'Pour batter into a lined 8x8 inch baking pan. Bake at 180°C (350°F) for 22-25 minutes.',
+            'Allow brownies to cool completely before slicing into fudgy squares.'
+          ]
+        }
+      ]
+    },
+    {
+      name: 'Beverages',
+      recipes: [
+        {
+          title: 'Fresh Mango Mint Smoothie',
+          description: '<p>Refreshing tropical blend of ripe Alphonso mangoes, Greek yogurt, fresh mint leaves, and honey.</p>',
+          imageUrl: 'https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=800&q=80',
+          prepTime: 5,
+          cookTime: 0,
+          servings: 2,
+          difficulty: Difficulty.EASY,
+          cuisine: 'Indian',
+          dietary: 'Vegetarian,Gluten-Free',
+          tags: 'Mango,Smoothie,Drink,Summer',
+          ingredients: [
+            { name: 'Ripe Mango Cubes', quantity: '2', unit: 'cups' },
+            { name: 'Plain Greek Yogurt', quantity: '1', unit: 'cup' },
+            { name: 'Chilled Whole Milk', quantity: '1/2', unit: 'cup' },
+            { name: 'Fresh Mint Leaves', quantity: '6', unit: 'leaves' },
+            { name: 'Honey', quantity: '2', unit: 'tbsp' }
+          ],
+          instructions: [
+            'Place ripe mango cubes, Greek yogurt, chilled milk, mint leaves, and honey into high-speed blender.',
+            'Blend on high speed for 60 seconds until smooth and velvety.',
+            'Pour into chilled tall glasses, garnish with mint sprigs, and serve immediately.'
+          ]
+        }
+      ]
+    }
+  ];
+
+  let createdRecipesCount = 0;
+
+  for (const catData of categoriesData) {
+    const category = await prisma.category.create({
+      data: { name: catData.name },
+    });
+
+    for (const r of catData.recipes) {
+      const createdRecipe = await prisma.recipe.create({
+        data: {
+          title: r.title,
+          description: r.description,
+          imageUrl: r.imageUrl,
+          prepTime: r.prepTime,
+          cookTime: r.cookTime,
+          servings: r.servings,
+          difficulty: r.difficulty,
+          cuisine: r.cuisine,
+          dietary: r.dietary,
+          tags: r.tags,
+          status: 'PUBLISHED',
+          publishedAt: new Date(),
+          authorId: user.id,
+          categoryId: category.id,
+          ingredients: {
+            create: r.ingredients.map((ing) => ({
+              name: ing.name,
+              quantity: ing.quantity,
+              unit: ing.unit,
+            })),
+          },
+          instructions: {
+            create: r.instructions.map((text, idx) => ({
+              stepNumber: idx + 1,
+              instructionText: text,
+            })),
+          },
+        },
+      });
+
+      // Add sample reviews & ratings
+      await prisma.review.create({
+        data: {
+          rating: 5,
+          comment: 'Absolutely outstanding recipe! Easy to follow and tastes like restaurant quality.',
+          userId: adminUser.id,
+          recipeId: createdRecipe.id,
+        },
+      });
+
+      await prisma.like.create({
+        data: {
+          userId: adminUser.id,
+          recipeId: createdRecipe.id,
+        },
+      });
+
+      createdRecipesCount++;
+    }
   }
 
-  console.log('🎉 60 real recipes seeded successfully');
+  console.log(`🎉 Successfully seeded ${createdRecipesCount} recipes with full metadata, ingredients, steps, reviews & likes!`);
 }
 
 main()
   .catch((e) => {
-    console.error(e);
+    console.error('❌ Seeding error:', e);
     process.exit(1);
   })
   .finally(async () => {

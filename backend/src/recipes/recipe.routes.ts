@@ -7,6 +7,7 @@ import {
   deleteRecipe,
   getPublishedRecipes,
   getRecipeById,
+  getRelatedRecipes,
   getPopularRecipes,
   getRecentRecipes,
   searchRecipes,
@@ -21,6 +22,7 @@ router.get('/recent', getRecentRecipes);
 router.get('/search', searchRecipes);
 router.get('/my-recipes', authenticate, getMyRecipes);
 router.get('/:id/edit', authenticate, getRecipeForEdit);
+router.get('/:id/related', getRelatedRecipes);
 router.get('/', getPublishedRecipes);
 router.get('/:id', optionalAuth, getRecipeById);
 
@@ -30,3 +32,4 @@ router.delete('/:id', authenticate, deleteRecipe);
 router.patch('/:id/status', authenticate, updateRecipeStatus);
 
 export default router;
+

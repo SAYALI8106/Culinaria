@@ -18,7 +18,9 @@
   "license": "ISC",
   "type": "commonjs",
   "devDependencies": {
+    "@prisma/adapter-better-sqlite3": "^7.9.1",
     "@types/bcrypt": "^6.0.0",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/cors": "^2.8.19",
     "@types/express": "~5.0.6",
     "@types/jest": "~30.0.0",
@@ -28,6 +30,7 @@
     "@types/supertest": "~6.0.3",
     "@typescript-eslint/eslint-plugin": "^8.55.0",
     "@typescript-eslint/parser": "^8.55.0",
+    "better-sqlite3": "^13.0.3",
     "eslint": "^8.57.1",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.5",

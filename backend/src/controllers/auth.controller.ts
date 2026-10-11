@@ -43,6 +43,9 @@ export const register = async (req: Request, res: Response) => {
       id: user.id,
       name: user.name,
       email: user.email,
+      role: user.role,
+      avatarUrl: user.avatarUrl,
+      bio: user.bio,
       createdAt: user.createdAt,
     });
   } catch {
@@ -86,7 +89,7 @@ export const login = async (req: Request, res: Response) => {
 
     const options: SignOptions = {
       expiresIn: (process.env.JWT_EXPIRES_IN ??
-        '1h') as SignOptions['expiresIn'],
+        '7d') as SignOptions['expiresIn'],
     };
 
     const token = jwt.sign({ userId: user.id }, JWT_SECRET, options);
@@ -121,9 +124,6 @@ export const getCurrentUser = async (req: AuthRequest, res: Response) => {
       });
     }
 
-    if (!req.userId) {
-      return res.status(401).json({ message: 'Unauthorized' });
-    }
     const user = await prisma.user.findUnique({
       where: { id: req.userId },
     });
@@ -138,6 +138,9 @@ export const getCurrentUser = async (req: AuthRequest, res: Response) => {
       id: user.id,
       name: user.name,
       email: user.email,
+      role: user.role,
+      avatarUrl: user.avatarUrl,
+      bio: user.bio,
       createdAt: user.createdAt,
     });
   } catch {
@@ -146,3 +149,4 @@ export const getCurrentUser = async (req: AuthRequest, res: Response) => {
     });
   }
 };
+

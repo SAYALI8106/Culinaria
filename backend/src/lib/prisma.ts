@@ -1,29 +1,16 @@
 import { PrismaClient } from '@prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { Pool } from 'pg';
-
-if (!process.env.DATABASE_URL) {
-  throw new Error('DATABASE_URL not defined');
-}
+import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
+import path from 'path';
 
 const globalForPrisma = global as unknown as {
   prisma?: PrismaClient;
-  pool?: Pool;
 };
 
-if (!globalForPrisma.pool) {
-  globalForPrisma.pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-  });
-}
-
 if (!globalForPrisma.prisma) {
-  const adapter = new PrismaPg(globalForPrisma.pool);
-
-  globalForPrisma.prisma = new PrismaClient({
-    adapter,
-  });
+  const dbPath = path.resolve(process.cwd(), 'prisma/dev.db');
+  const adapter = new PrismaBetterSqlite3({ url: dbPath });
+  globalForPrisma.prisma = new PrismaClient({ adapter });
 }
 
 export const prisma = globalForPrisma.prisma;
-export const prismaPool = globalForPrisma.pool;
+

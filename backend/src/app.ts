@@ -8,6 +8,8 @@ import ingredientRoutes from './routes/ingredient.routes';
 import categoryRoutes from './routes/category.routes';
 import userRoutes from './routes/user.routes';
 import likeRoutes from './routes/like.routes';
+import reviewRoutes from './routes/review.routes';
+import adminRoutes from './routes/admin.routes';
 import path from 'path';
 
 const app = express();
@@ -37,9 +39,12 @@ app.use('/api/recipes', recipeRoutes);
 app.use('/api/recipes', ingredientRoutes);
 
 app.use('/api', likeRoutes);
+app.use('/api', reviewRoutes);
+app.use('/api/admin', adminRoutes);
 
 // user profile
 app.use('/api/users', userRoutes);
+
 
 /* Serve frontend */
 

@@ -10,7 +10,7 @@ import { AuthRequest } from '../middlewares/auth.middleware';
 export const updateProfile = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.userId!;
-    const { name } = req.body;
+    const { name, bio, avatarUrl } = req.body;
 
     if (!name || name.trim().length < 2) {
       return res.status(400).json({
@@ -20,8 +20,20 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
 
     const updated = await prisma.user.update({
       where: { id: userId },
-      data: { name: name.trim() },
-      select: { id: true, name: true, email: true },
+      data: {
+        name: name.trim(),
+        bio: bio !== undefined ? bio : undefined,
+        avatarUrl: avatarUrl !== undefined ? avatarUrl : undefined,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        bio: true,
+        avatarUrl: true,
+        createdAt: true,
+      },
     });
 
     res.json(updated);
@@ -29,6 +41,7 @@ export const updateProfile = async (req: AuthRequest, res: Response) => {
     res.status(500).json({ message: 'Failed to update profile' });
   }
 };
+
 
 /**
  * PUT /api/users/me/password

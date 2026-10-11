@@ -1,12 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { JWT_SECRET } from '../config/env';
+import { prisma } from '../lib/prisma';
 
 export interface AuthRequest extends Request {
   userId?: string;
+  userRole?: string;
 }
 
-export const authenticate = (
+export const authenticate = async (
   req: AuthRequest,
   res: Response,
   next: NextFunction,
@@ -25,13 +27,24 @@ export const authenticate = (
     };
 
     req.userId = decoded.userId;
+
+    // Fetch user role for authorization checks
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.userId },
+      select: { role: true },
+    });
+
+    if (user) {
+      req.userRole = user.role;
+    }
+
     next();
   } catch {
     return res.status(401).json({ message: 'Invalid token' });
   }
 };
 
-export const optionalAuth = (
+export const optionalAuth = async (
   req: AuthRequest,
   _res: Response,
   next: NextFunction,
@@ -45,6 +58,15 @@ export const optionalAuth = (
         userId: string;
       };
       req.userId = decoded.userId;
+
+      const user = await prisma.user.findUnique({
+        where: { id: decoded.userId },
+        select: { role: true },
+      });
+
+      if (user) {
+        req.userRole = user.role;
+      }
     } catch {
       // ignore invalid token
     }
@@ -52,3 +74,20 @@ export const optionalAuth = (
 
   next();
 };
+
+export const requireAdmin = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+) => {
+  if (!req.userId) {
+    return res.status(401).json({ message: 'Unauthorized' });
+  }
+
+  if (req.userRole !== 'ADMIN') {
+    return res.status(403).json({ message: 'Admin access required' });
+  }
+
+  next();
+};
+

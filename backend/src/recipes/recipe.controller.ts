@@ -11,10 +11,7 @@ export const createRecipe = async (
   next: NextFunction,
 ) => {
   try {
-    console.log('REQ BODY:', req.body);
-
     const userId = req.userId!;
-
     const validatedData = recipeSchema.parse(req.body);
 
     const recipe = await recipeService.createRecipe(userId, validatedData);
@@ -32,7 +29,6 @@ export const getMyRecipes = async (
 ) => {
   try {
     const userId = req.userId!;
-
     const recipes = await recipeService.getUserRecipes(userId);
 
     res.json(recipes);
@@ -49,6 +45,7 @@ export const updateRecipe = async (
   try {
     const recipeId = req.params.id as string;
     const userId = req.userId!;
+    const userRole = req.userRole;
 
     const validatedData = recipeSchema.parse(req.body);
 
@@ -56,6 +53,7 @@ export const updateRecipe = async (
       recipeId,
       userId,
       validatedData,
+      userRole,
     );
 
     res.json(updated);
@@ -72,8 +70,9 @@ export const deleteRecipe = async (
   try {
     const recipeId = req.params.id as string;
     const userId = req.userId!;
+    const userRole = req.userRole;
 
-    await recipeService.deleteRecipe(recipeId, userId);
+    await recipeService.deleteRecipe(recipeId, userId, userRole);
 
     res.json({ message: 'Recipe deleted successfully' });
   } catch (error) {
@@ -133,6 +132,20 @@ export const getRecipeById = async (
   }
 };
 
+export const getRelatedRecipes = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const recipeId = req.params.id as string;
+    const related = await recipeService.getRelatedRecipes(recipeId);
+    res.json(related);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getPopularRecipes = async (
   _req: Request,
   res: Response,
@@ -165,9 +178,25 @@ export const searchRecipes = async (
   next: NextFunction,
 ) => {
   try {
-    const query = req.query.q as string;
+    const {
+      q,
+      categoryId,
+      cuisine,
+      difficulty,
+      dietary,
+      maxPrepTime,
+      sortBy,
+    } = req.query;
 
-    const recipes = await recipeService.searchRecipes(query);
+    const recipes = await recipeService.searchRecipes({
+      query: q as string,
+      categoryId: categoryId as string,
+      cuisine: cuisine as string,
+      difficulty: difficulty as string,
+      dietary: dietary as string,
+      maxPrepTime: maxPrepTime ? Number(maxPrepTime) : undefined,
+      sortBy: sortBy as any,
+    });
 
     res.json(recipes);
   } catch (error) {
@@ -204,6 +233,7 @@ export const updateRecipeStatus = async (
   try {
     const recipeId = req.params.id as string;
     const userId = req.userId!;
+    const userRole = req.userRole;
     const { status } = req.body;
 
     if (!['DRAFT', 'PUBLISHED'].includes(status)) {
@@ -214,6 +244,7 @@ export const updateRecipeStatus = async (
       recipeId,
       userId,
       status,
+      userRole,
     );
 
     res.json(updated);
@@ -221,3 +252,4 @@ export const updateRecipeStatus = async (
     next(error);
   }
 };
+
